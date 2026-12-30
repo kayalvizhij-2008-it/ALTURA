@@ -3,6 +3,8 @@
 
 **Turning business disruptions into informed recovery decisions.**
 
+**Live demo:** <https://altura-eight.vercel.app>
+
 ALTURA is an intelligent business recovery platform designed to help businesses prepare for unexpected disruptions, understand their operational risks, identify alternative resources and develop practical recovery strategies.
 
 When unexpected events affect business operations, finding the right alternative and deciding what to recover first can be difficult. ALTURA brings these decisions together in one platform, helping businesses explore possible solutions while considering their resources, operational dependencies and available budget.
