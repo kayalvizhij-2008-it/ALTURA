@@ -206,27 +206,43 @@ ALTURA can be expanded with:
 Clone the repository:
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/kayalvizhij-2008-it/ALTURA.git
 cd ALTURA
 ```
 
-Install frontend dependencies:
+Install dependencies and start the app (requires Node.js 18 or newer):
 
 ```bash
-cd frontend
 npm install
 npm run dev
 ```
 
-Start the backend:
+Open <http://127.0.0.1:5173>.
 
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn main:app --reload
-```
+Other scripts:
 
-**Note:** Update the commands according to the actual project configuration and entry-point filenames.
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Type-check and build for production (`dist/`) |
+| `npm run preview` | Preview the production build |
+| `npm run typecheck` | Run TypeScript checks only |
+
+### Current implementation
+
+The current version is a front-end prototype. It uses React 18, TypeScript, Vite, Tailwind CSS, Three.js (React Three Fiber), GSAP, Framer Motion, React Flow and Recharts. All logic runs in the browser with mock data. The deterministic rule engine lives in `src/lib/engine.ts`.
+
+There is no backend yet. The FastAPI + PostgreSQL parts shown above are the planned next stage. The UI is separated from the rule engine so the engine can later move to a FastAPI service.
+
+### Deploy on Vercel
+
+1. Import <https://github.com/kayalvizhij-2008-it/ALTURA> at <https://vercel.com/new>.
+2. Framework preset: **Vite**. Root directory: `./`.
+3. Build command: `npm run build`. Output directory: `dist`.
+4. No environment variables are needed.
+5. Deploy.
+
+Settings are stored in `vercel.json`. Vercel serves static front ends. A future FastAPI backend would need a separate Python host.
 
 ---
 
