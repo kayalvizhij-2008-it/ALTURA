@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Status } from '../../lib/engine';
 import { STATUS_LABEL } from '../../lib/engine';
+import { translate } from '../../lib/i18n';
+import { useAppStore } from '../../store/AppStore';
 
 export const statusStyles: Record<Status, { pill: string; pillDark: string; dot: string; hex: string; soft: string }> = {
   feasible: {
@@ -51,12 +53,13 @@ export function PageHeader({
   desc?: string;
   right?: ReactNode;
 }) {
+  const { lang } = useAppStore();
   return (
     <div className="mb-6 flex flex-col justify-between gap-4 border-b border-ink/10 pb-6 sm:mb-8 lg:flex-row lg:items-end">
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-copper">{eyebrow}</p>
-        <h1 className="mt-2.5 text-balance text-3xl font-medium leading-[1.05] tracking-tight text-ink sm:text-[42px]">{title}</h1>
-        {desc && <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink/65">{desc}</p>}
+        <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-copper">{translate(lang, eyebrow)}</p>
+        <h1 className="mt-2.5 text-balance text-3xl font-medium leading-[1.05] tracking-tight text-ink sm:text-[42px]">{translate(lang, title)}</h1>
+        {desc && <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink/65">{translate(lang, desc)}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">{right}</div>}
     </div>
@@ -94,11 +97,12 @@ export function PanelHead({
   action?: ReactNode;
   dark?: boolean;
 }) {
+  const { lang } = useAppStore();
   return (
     <div className={`flex items-start justify-between gap-3 border-b px-5 py-4 ${dark ? 'border-white/10' : 'border-ink/[0.08]'}`}>
       <div>
         {eyebrow && <p className={`font-mono text-[10px] uppercase tracking-[0.2em] ${dark ? 'text-champagne/80' : 'text-copper'}`}>{eyebrow}</p>}
-        <h2 className={`text-[15px] font-semibold tracking-tight ${eyebrow ? 'mt-1' : ''} ${dark ? 'text-ivory' : 'text-ink'}`}>{title}</h2>
+        <h2 className={`text-[15px] font-semibold tracking-tight ${eyebrow ? 'mt-1' : ''} ${dark ? 'text-ivory' : 'text-ink'}`}>{translate(lang, title)}</h2>
       </div>
       {action}
     </div>

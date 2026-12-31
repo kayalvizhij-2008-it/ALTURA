@@ -251,7 +251,7 @@ export default function Strategies() {
         <aside className="min-w-0 space-y-5 xl:sticky xl:top-20 xl:self-start">
           <Panel>
             <PanelHead title="Estimated cost vs budget" eyebrow={`Budget ${inr(budget)}`} />
-            <div className="p-4">
+            <div className="p-4" role="img" aria-label="Bar chart of estimated cost for each strategy against the budget">
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={chartData} margin={{ top: 16, right: 8, bottom: 0, left: -10 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(27,29,25,0.08)" vertical={false} />

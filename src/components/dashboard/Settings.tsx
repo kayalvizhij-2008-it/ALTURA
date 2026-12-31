@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, Eye, EyeOff, RotateCcw, Save, Server, SlidersHorizontal } from 'lucide-react';
+import { Check, Eye, EyeOff, Languages, RotateCcw, Save, Server, SlidersHorizontal } from 'lucide-react';
 import { useAppStore, type ScanData } from '../../store/AppStore';
+import { tamilLabelCount } from '../../lib/i18n';
 import { DashNote, PageHeader, Panel, PanelHead, dashBtn, inputCls, labelCls } from './ui';
 import { SimBadge } from '../ui/Primitives';
 
@@ -21,7 +22,7 @@ const API_ENDPOINTS = [
 ];
 
 export default function Settings() {
-  const { scan, updateScan, lite, setLite, resetDemo, resetScan, toast, budget, activeEvents } = useAppStore();
+  const { scan, updateScan, lite, setLite, resetDemo, resetScan, toast, budget, activeEvents, lang, setLang, costOverrides, snapshots } = useAppStore();
   const [draft, setDraft] = useState<Pick<ScanData, 'businessName' | 'businessType' | 'city' | 'crisisType' | 'premises'>>({
     businessName: scan.businessName,
     businessType: scan.businessType,
@@ -143,12 +144,50 @@ export default function Settings() {
           </Panel>
 
           <Panel>
+            <PanelHead title="Language" eyebrow="Tamil is in beta" />
+            <div className="p-5">
+              <div className="flex flex-col gap-4 rounded-xl border border-ink/10 bg-white/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-champagne/50 bg-champagne/15 text-copper">
+                    <Languages size={17} />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-ink">Dashboard language</p>
+                    <p className="mt-1 max-w-lg text-xs leading-relaxed text-ink/60">
+                      Tamil covers navigation, module headings and report section titles ({tamilLabelCount()} labels). Other text stays in English. Numbers and rupees do not change.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1 rounded-full border border-ink/15 bg-white/60 p-1" role="group" aria-label="Dashboard language">
+                  {([
+                    { key: 'en' as const, label: 'English' },
+                    { key: 'ta' as const, label: 'தமிழ்' },
+                  ]).map((l) => (
+                    <button
+                      key={l.key}
+                      type="button"
+                      aria-pressed={lang === l.key}
+                      onClick={() => {
+                        setLang(l.key);
+                        toast(l.key === 'ta' ? 'Language: Tamil (beta)' : 'Language: English', l.key === 'ta' ? 'Navigation and headings are now in Tamil.' : 'The dashboard is back in English.', 'gold');
+                      }}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${lang === l.key ? 'bg-forest text-ivory' : 'text-ink/65 hover:text-ink'}`}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </Panel>
+
+          <Panel>
             <PanelHead title="Architecture notes" eyebrow="Prototype · ready for a FastAPI backend" />
             <div className="space-y-4 p-5">
               <div className="flex items-start gap-3 rounded-xl border border-ink/10 bg-white/50 p-4">
                 <Server size={16} className="mt-0.5 shrink-0 text-copper" />
                 <p className="text-xs leading-relaxed text-ink/65">
-                  This prototype runs fully in the browser. The rule engine in <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[11px]">src/lib/engine.ts</code> is pure TypeScript, so the same rules can move to a Python service later without changing any screen.
+                  This prototype runs fully in the browser. The rule engine in <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[11px]">src/lib/engine.ts</code> is pure TypeScript. A matching FastAPI service is in <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[11px]">backend/</code>. Set <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[11px]">VITE_API_URL</code> and <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[11px]">VITE_OCR_ENDPOINT</code> when a hosted API is ready.
                 </p>
               </div>
               <div className="overflow-x-auto rounded-xl border border-ink/10 bg-white/45">
@@ -188,7 +227,9 @@ export default function Settings() {
                 { l: 'Recovery budget', v: '₹' + budget.toLocaleString('en-IN') },
                 { l: 'Active shocks', v: activeEvents.length ? String(activeEvents.length) : 'None' },
                 { l: 'Motion', v: lite ? 'Lite' : 'Full' },
-                { l: 'Storage', v: 'This browser session only' },
+                { l: 'Storage', v: `This browser · ${Object.keys(costOverrides).length} quote edit${Object.keys(costOverrides).length === 1 ? '' : 's'} · ${snapshots.length} snapshot${snapshots.length === 1 ? '' : 's'}` },
+                { l: 'Language', v: lang === 'ta' ? 'Tamil (beta)' : 'English' },
+                { l: 'Offline', v: 'Ready after first visit' },
               ].map((r) => (
                 <li key={r.l} className="flex items-center justify-between gap-3 border-b border-white/[0.07] pb-2 last:border-0 last:pb-0">
                   <span className="text-ivory/50">{r.l}</span>

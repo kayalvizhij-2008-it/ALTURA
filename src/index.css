@@ -69,6 +69,43 @@ body {
   border-radius: 4px;
 }
 
+/* Light dashboard surfaces need a darker focus ring for contrast. */
+.dash-light :focus-visible {
+  outline: 3px solid #354b39;
+  outline-offset: 2px;
+}
+.dash-light a:focus-visible,
+.dash-light button:focus-visible,
+.dash-light input:focus-visible,
+.dash-light select:focus-visible,
+.dash-light textarea:focus-visible {
+  outline: 3px solid #354b39;
+  outline-offset: 2px;
+}
+
+/* Skip link: hidden until it receives keyboard focus. */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 300;
+  transform: translateY(-160%);
+  border-radius: 999px;
+  background: var(--champagne);
+  color: var(--obsidian);
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid #354b39;
+  outline-offset: 2px;
+}
+
 @layer components {
   .font-display {
     font-family: 'Fraunces', Georgia, serif;
@@ -231,5 +268,28 @@ body {
   }
   .animate-marquee {
     animation: none;
+  }
+  .animate-ping,
+  .animate-spin,
+  .scanline,
+  .pulse-ring::after,
+  .shimmer {
+    animation: none !important;
+  }
+}
+
+/* Print: hide navigation chrome so a browser print or PDF shows only the report. */
+@media print {
+  .dash-light aside,
+  .dash-light header,
+  .skip-link,
+  .no-print {
+    display: none !important;
+  }
+  .dash-light {
+    background: #fff !important;
+  }
+  .dash-light .lg\:pl-\[252px\] {
+    padding-left: 0 !important;
   }
 }

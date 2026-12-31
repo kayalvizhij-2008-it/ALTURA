@@ -4,9 +4,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   Check,
+  CloudRain,
   FileText,
   Image as ImageIcon,
   LoaderCircle,
+  RefreshCw,
   ScanLine,
   Sparkles,
   Upload,
@@ -15,6 +17,12 @@ import {
 } from 'lucide-react';
 import { useAppStore, type ScanData } from '../../store/AppStore';
 import { inr } from '../../lib/data';
+import {
+  fetchRainForecast,
+  readEvidenceFile,
+  type FileReadResult,
+  type WeatherInfo,
+} from '../../lib/evidence';
 import { DashNote, PageHeader, Panel, PanelHead, dashBtn, inputCls, labelCls } from './ui';
 import { SimBadge } from '../ui/Primitives';
 
@@ -60,6 +68,105 @@ function fileIcon(name: string) {
   return /\.(jpe?g|png|webp|gif|heic)$/i.test(name) ? <ImageIcon size={13} /> : <FileText size={13} />;
 }
 
+const READ_LABEL: Record<FileReadResult['mode'], string> = {
+  'local-text': 'Read in browser',
+  ocr: 'Read by OCR',
+  simulated: 'Simulated',
+  failed: 'Not read',
+};
+
+function LiveWeather() {
+  const { scan } = useAppStore();
+  const city = scan.city;
+  const [info, setInfo] = useState<WeatherInfo | null>(null);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const load = () => {
+    setLoading(true);
+    setError(false);
+    fetchRainForecast(city)
+      .then((w) => setInfo(w))
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    setInfo(null);
+    setError(false);
+    setLoading(true);
+    let alive = true;
+    fetchRainForecast(city)
+      .then((w) => {
+        if (alive) setInfo(w);
+      })
+      .catch(() => {
+        if (alive) setError(true);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [city]);
+
+  return (
+    <Panel dark>
+      <PanelHead
+        dark
+        title="Rain outlook"
+        eyebrow={`Live forecast · ${info?.place ?? city}`}
+        action={
+          <button
+            type="button"
+            onClick={load}
+            className="rounded-md p-1.5 text-champagne/80 transition hover:bg-white/10 hover:text-champagne"
+            aria-label="Refresh rain forecast"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+          </button>
+        }
+      />
+      <div className="p-5">
+        {loading && !info ? (
+          <p className="text-xs text-ivory/55">Loading the 3-day rain forecast…</p>
+        ) : error ? (
+          <p className="text-xs leading-relaxed text-ivory/55">
+            Could not load the forecast now. The demo still works without it.
+          </p>
+        ) : info ? (
+          <>
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-champagne/40 bg-champagne/10 text-champagne">
+                <CloudRain size={16} />
+              </span>
+              <div>
+                <p className="text-sm font-medium text-ivory">
+                  {info.heavy ? 'Heavy rain risk in the next 3 days' : 'No heavy rain expected in the next 3 days'}
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-ivory/50">
+                  Source: {info.source}. The rule engine does not use this data automatically.
+                </p>
+              </div>
+            </div>
+            <ul className="mt-4 space-y-2">
+              {info.days.map((d) => (
+                <li key={d.date} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs">
+                  <span className="text-ivory/60">{d.date}</span>
+                  <span className="font-medium text-champagne">
+                    {d.rainMm} mm · {d.chancePct}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </div>
+    </Panel>
+  );
+}
+
 export default function CrisisScanner() {
   const { scan, updateScan, setBudget, budget, toast } = useAppStore();
   const navigate = useNavigate();
@@ -68,6 +175,7 @@ export default function CrisisScanner() {
   const [stage, setStage] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [reads, setReads] = useState<Record<string, FileReadResult>>({});
   const timers = useRef<number[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -86,15 +194,42 @@ export default function CrisisScanner() {
   }, [scan.availableFunds]);
   const budgetSynced = parsedFunds > 0 && parsedFunds === budget;
 
-  const addFiles = (names: string[]) => {
-    const fresh = names.filter((n) => !scan.files.includes(n));
+  const addFiles = async (files: File[]) => {
+    const fresh = files.filter((f) => !scan.files.includes(f.name));
     if (!fresh.length) return;
-    updateScan({ files: [...scan.files, ...fresh] });
-    toast(`${fresh.length} file${fresh.length > 1 ? 's' : ''} added`, 'Files are listed for the simulated extraction.', 'gold');
+    updateScan({ files: [...scan.files, ...fresh.map((f) => f.name)] });
+
+    const results = await Promise.all(fresh.map((f) => readEvidenceFile(f)));
+    const merged: Partial<ScanData> = {};
+    const nextReads: Record<string, FileReadResult> = {};
+    results.forEach((r) => {
+      nextReads[r.name] = r;
+      (Object.keys(r.fields) as (keyof FileReadResult['fields'])[]).forEach((k) => {
+        const v = r.fields[k];
+        if (v && k !== 'availableFunds') merged[k] = v;
+      });
+      if (r.fields.availableFunds) merged.availableFunds = r.fields.availableFunds;
+    });
+    setReads((prev) => ({ ...prev, ...nextReads }));
+    if (Object.keys(merged).length) updateScan(merged);
+
+    const readCount = results.filter((r) => Object.keys(r.fields).length > 0).length;
+    toast(
+      `${fresh.length} file${fresh.length > 1 ? 's' : ''} added`,
+      readCount
+        ? `${readCount} file${readCount > 1 ? 's' : ''} filled details in the crisis profile. Check every field.`
+        : 'No details could be read. The simulated scan will use these file names.',
+      readCount ? 'sage' : 'gold',
+    );
   };
 
   const removeFile = (name: string) => {
     updateScan({ files: scan.files.filter((f) => f !== name) });
+    setReads((prev) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   };
 
   const startScan = () => {
@@ -203,8 +338,8 @@ export default function CrisisScanner() {
                 multiple
                 className="hidden"
                 onChange={(e) => {
-                  const names = Array.from(e.target.files ?? []).map((f) => f.name);
-                  addFiles(names);
+                  const files = Array.from(e.target.files ?? []);
+                  void addFiles(files);
                   e.target.value = '';
                 }}
               />
@@ -217,8 +352,8 @@ export default function CrisisScanner() {
                 onDrop={(e) => {
                   e.preventDefault();
                   setDragOver(false);
-                  const names = Array.from(e.dataTransfer.files ?? []).map((f) => f.name);
-                  if (names.length) addFiles(names);
+                  const files = Array.from(e.dataTransfer.files ?? []);
+                  if (files.length) void addFiles(files);
                 }}
                 className={`flex flex-col items-center justify-center rounded-xl border border-dashed px-4 py-9 text-center transition ${
                   dragOver ? 'border-copper bg-champagne/15' : 'border-ink/20 bg-white/40'
@@ -229,7 +364,7 @@ export default function CrisisScanner() {
                 </span>
                 <p className="mt-3 text-sm font-medium text-ink">Drop photos, bills or estimates here</p>
                 <p className="mt-1 max-w-sm text-xs leading-relaxed text-ink/55">
-                  Files are not uploaded anywhere in this prototype. Only the file names are kept in the demo state.
+                  Text files (.txt, .csv, .json, .md) are read inside your browser. Photos and PDFs use a simulated read unless an OCR service is configured. Check every field after a read.
                 </p>
               </div>
 
@@ -245,7 +380,15 @@ export default function CrisisScanner() {
                       className="flex items-center gap-2.5 rounded-lg border border-ink/10 bg-white/60 px-3 py-2"
                     >
                       <span className="text-copper">{fileIcon(f)}</span>
-                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink/80">{f}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium text-ink/80">{f}</span>
+                        {reads[f] && (
+                          <span className="mt-0.5 block truncate text-[10px] text-ink/50" title={reads[f].note}>
+                            {READ_LABEL[reads[f].mode]}
+                            {Object.keys(reads[f].fields).length > 0 ? ' · details filled' : ''}
+                          </span>
+                        )}
+                      </span>
                       <button
                         type="button"
                         onClick={() => removeFile(f)}
@@ -375,6 +518,7 @@ export default function CrisisScanner() {
 
         {/* right column */}
         <aside className="min-w-0 space-y-5 xl:sticky xl:top-20 xl:self-start">
+          <LiveWeather />
           <Panel dark>
             <PanelHead dark title="Scan summary" eyebrow="Structured output" />
             <div className="p-5">

@@ -28,9 +28,9 @@ const PRESETS = [
 ];
 
 export default function Budget() {
-  const { budget, setBudget, resetBudget, evals, top, austerity, setAusterity, toast } = useAppStore();
+  const { budget, setBudget, resetBudget, evals, top, austerity, setAusterity, costOverrides, toast } = useAppStore();
 
-  const plan = useMemo(() => budgetPlan(budget, top?.cost ?? 0, austerity), [budget, top, austerity]);
+  const plan = useMemo(() => budgetPlan(budget, top?.cost ?? 0, austerity, costOverrides), [budget, top, austerity, costOverrides]);
   const reserve = Math.max(0, plan.remaining);
 
   const donut = [
@@ -202,7 +202,7 @@ export default function Budget() {
             <Panel>
               <PanelHead title="Budget allocation" eyebrow={austerity ? 'Austerity mode · non-essential cut 60%' : 'Current plan'} />
               <div className="p-4">
-                <div className="relative h-[200px]">
+                <div className="relative h-[200px]" role="img" aria-label={`Budget allocation chart: ${donut.map((d) => `${d.name} ${inr(d.value)}`).join(', ')}`}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={donut} dataKey="value" nameKey="name" innerRadius={60} outerRadius={84} paddingAngle={2} stroke="none">
@@ -251,7 +251,7 @@ export default function Budget() {
           {/* strategy comparison */}
           <Panel>
             <PanelHead title="Estimated cost of every strategy" eyebrow={`Against the budget of ${inr(budget)}`} action={<Link to="/app/strategies" className="text-xs font-medium text-copper hover:text-forest">Open strategies</Link>} />
-            <div className="p-4">
+            <div className="p-4" role="img" aria-label="Bar chart of estimated cost for each recovery strategy against the budget">
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={costChart} margin={{ top: 16, right: 8, bottom: 0, left: -10 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(27,29,25,0.08)" vertical={false} />

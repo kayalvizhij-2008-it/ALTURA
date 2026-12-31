@@ -465,6 +465,8 @@ export const DEMO_STEPS = [
   { title: 'Survival Budget', path: '/app/budget' },
   { title: 'Resource Substitution', path: '/app/substitution' },
   { title: 'Stress Tester', path: '/app/stress' },
+  { title: 'Scenario Compare', path: '/app/compare' },
+  { title: 'Cost Catalogue', path: '/app/catalogue' },
   { title: 'Reports', path: '/app/reports' },
   { title: 'Settings', path: '/app/settings' },
 ];

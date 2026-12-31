@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   ArrowLeft,
+  ArrowRightLeft,
   Bell,
   FileText,
   LayoutDashboard,
@@ -13,12 +14,14 @@ import {
   ScanLine,
   Settings,
   ShieldCheck,
+  Tags,
   Wallet,
   X,
   Zap,
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStore';
 import { DEMO_STEPS, STRESS_EVENTS } from '../../lib/data';
+import { translate } from '../../lib/i18n';
 import { Logo } from '../ui/Primitives';
 import { ALERTS_BASE } from './ui';
 
@@ -32,12 +35,15 @@ const ICONS: Record<string, typeof LayoutDashboard> = {
   'Survival Budget': Wallet,
   'Resource Substitution': Repeat2,
   'Stress Tester': Zap,
+  'Scenario Compare': ArrowRightLeft,
+  'Cost Catalogue': Tags,
   Reports: FileText,
   Settings: Settings,
 };
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { scan, top, activeEvents } = useAppStore();
+  const { scan, top, activeEvents, lang } = useAppStore();
+  const t = (s: string) => translate(lang, s);
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
@@ -48,7 +54,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="border-b border-white/10 px-5 py-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ivory/45">Active business</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ivory/45">{lang === 'ta' ? 'செயலில் உள்ள வணிகம்' : 'Active business'}</p>
         <p className="mt-1.5 truncate text-[15px] font-medium text-ivory">{scan.businessName}</p>
         <p className="mt-0.5 truncate text-xs text-ivory/55">
           {scan.businessType} · {scan.city}
@@ -63,7 +69,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-4" aria-label="Dashboard">
-        <p className="px-2 pb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-ivory/35">Command centre</p>
+        <p className="px-2 pb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-ivory/35">{t('Command centre')}</p>
         <ul className="space-y-0.5">
           {DEMO_STEPS.map((s) => {
             const Icon = ICONS[s.title] ?? LayoutDashboard;
@@ -82,8 +88,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   {({ isActive }) => (
                     <>
                       {isActive && <span className="absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-champagne" />}
-                      <Icon size={16} strokeWidth={1.7} className={isActive ? 'text-champagne' : 'text-ivory/45 group-hover:text-ivory/80'} />
-                      <span className="flex-1">{s.title}</span>
+                      <Icon size={16} strokeWidth={1.7} className={isActive ? 'text-champagne' : 'text-ivory/45 group-hover:text-ivory/80'} aria-hidden="true" />
+                      <span className="flex-1">{t(s.title)}</span>
                       {s.title === 'Stress Tester' && activeEvents.length > 0 && (
                         <span className="rounded-full bg-coral/20 px-1.5 py-0.5 font-mono text-[9px] text-[#F09A8A]">{activeEvents.length}</span>
                       )}
@@ -100,15 +106,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="shrink-0 space-y-3 border-t border-white/10 p-4">
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
           <div className="flex items-center gap-2 text-[11px] font-medium text-sage">
-            <ShieldCheck size={14} />
-            Rules engine active
+            <ShieldCheck size={14} aria-hidden="true" />
+            {t('Rules engine active')}
           </div>
           <p className="mt-1.5 text-[11px] leading-relaxed text-ivory/50">
             {top ? `Top plan: ${top.strategy.short} · fit ${top.score}` : 'No feasible plan under current constraints.'}
           </p>
         </div>
         <Link to="/" onClick={onNavigate} className="flex items-center gap-2 px-1 text-[11px] text-ivory/50 transition hover:text-champagne">
-          <ArrowLeft size={13} /> Back to the story
+          <ArrowLeft size={13} aria-hidden="true" /> {t('Back to the story')}
         </Link>
       </div>
     </div>
@@ -116,16 +122,36 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export default function DashboardLayout() {
-  const { scan, events, lite, activeEvents, budget } = useAppStore();
+  const { scan, lite, activeEvents, budget, lang } = useAppStore();
   const [drawer, setDrawer] = useState(false);
   const [bell, setBell] = useState(false);
+  const [wide, setWide] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     setDrawer(false);
     setBell(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawer(false);
+        setBell(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const alerts = [
     ...activeEvents.map((key) => {
@@ -137,8 +163,11 @@ export default function DashboardLayout() {
 
   return (
     <div className="dash-light relative min-h-screen bg-parchment text-ink">
+      <a href="#main-content" className="skip-link">
+        {lang === 'ta' ? 'முக்கிய உள்ளடக்கத்திற்குச் செல்' : 'Skip to main content'}
+      </a>
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(200,174,120,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(53,75,57,0.16),transparent_50%)]" />
-      {!lite && (
+      {!lite && wide && (
         <Suspense fallback={null}>
           <DashboardBackdrop />
         </Suspense>
@@ -167,6 +196,9 @@ export default function DashboardLayout() {
               exit={{ x: '-100%' }}
               transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
               className="fixed inset-y-0 left-0 z-50 w-[280px] max-w-[82vw] bg-forest lg:hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
             >
               <button
                 onClick={() => setDrawer(false)}
@@ -213,6 +245,7 @@ export default function DashboardLayout() {
                 className="relative grid h-10 w-10 place-items-center rounded-full border border-ink/12 bg-white/50 text-ink transition hover:bg-white"
                 aria-label={`Notifications (${alerts.length})`}
                 aria-expanded={bell}
+                aria-haspopup="true"
               >
                 <Bell size={16} />
                 <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-coral px-1 font-mono text-[9px] font-semibold text-white">
@@ -262,7 +295,7 @@ export default function DashboardLayout() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 sm:py-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1500px] px-4 py-6 outline-none sm:px-6 sm:py-8">
           <Outlet />
         </main>
       </div>

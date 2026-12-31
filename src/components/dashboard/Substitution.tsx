@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Building2, Check, Clock, MapPin, Route, ShieldAlert, Sparkles, Truck, Utensils } from 'lucide-react';
 import { useAppStore } from '../../store/AppStore';
 import { ALTERNATIVES, inr, type Alternative } from '../../lib/data';
+import { altCostOf } from '../../lib/engine';
 import { DashNote, PageHeader, Panel, PanelHead, StatusPill, dashBtn } from './ui';
 import { SimBadge } from '../ui/Primitives';
 
@@ -41,7 +42,8 @@ const AVAIL_LABEL: Record<Alternative['availability'], string> = {
 };
 
 export default function Substitution() {
-  const { subs, setSub, evals, events, toast } = useAppStore();
+  const { subs, setSub, evals, events, costOverrides, toast } = useAppStore();
+  const costOf = (alt: Alternative) => altCostOf(alt, costOverrides);
 
   const selectedByGroup = useMemo(() => {
     const map: Record<'S2' | 'S3', Alternative> = {
@@ -160,7 +162,7 @@ export default function Substitution() {
                         <div className="mt-4 grid grid-cols-3 gap-2 text-xs">
                           <div className="rounded-lg border border-ink/10 bg-white/60 px-2.5 py-2">
                             <p className="font-mono text-[8px] uppercase tracking-[0.14em] text-ink/40">Est. cost</p>
-                            <p className="mt-0.5 font-semibold text-ink">{inr(alt.cost)}</p>
+                            <p className="mt-0.5 font-semibold text-ink">{inr(costOf(alt))}</p>
                           </div>
                           <div className="rounded-lg border border-ink/10 bg-white/60 px-2.5 py-2">
                             <p className="font-mono text-[8px] uppercase tracking-[0.14em] text-ink/40">Set up</p>
@@ -322,7 +324,7 @@ export default function Substitution() {
                     </div>
                     <ul className="mt-2.5 space-y-1.5 text-xs text-ivory/70">
                       <li className="flex justify-between gap-3"><span className="text-ivory/45">Base strategy</span><span>{e ? inr(e.cost - (e.alt?.cost ?? 0)) : '—'}</span></li>
-                      <li className="flex justify-between gap-3"><span className="text-ivory/45">Alternative</span><span>{inr(alt.cost)}</span></li>
+                      <li className="flex justify-between gap-3"><span className="text-ivory/45">Alternative</span><span>{inr(costOf(alt))}</span></li>
                       <li className="flex justify-between gap-3 border-t border-white/10 pt-1.5 font-medium text-ivory"><span>Plan total</span><span className="text-champagne">{e ? inr(e.cost) : '—'}</span></li>
                     </ul>
                   </div>

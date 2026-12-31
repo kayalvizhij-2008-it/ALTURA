@@ -75,12 +75,19 @@ function availabilityWithSubs(events: Events): Set<ResourceKey> {
   return avail;
 }
 
-export function evaluateAll(budget: number, events: Events, subs: Subs): StrategyEval[] {
+export type CostOverrides = Record<string, number>;
+
+export function altCostOf(alt: Alternative, overrides: CostOverrides = {}): number {
+  const o = overrides[alt.id];
+  return typeof o === 'number' && Number.isFinite(o) && o >= 0 ? o : alt.cost;
+}
+
+export function evaluateAll(budget: number, events: Events, subs: Subs, overrides: CostOverrides = {}): StrategyEval[] {
   const avail = availabilityWithSubs(events);
 
   const evals: StrategyEval[] = STRATEGIES.map((strategy) => {
     const alt = strategy.substitutionGroup ? ALTERNATIVES.find((a) => a.id === subs[strategy.id as 'S2' | 'S3']) : undefined;
-    const cost = strategy.baseCost + (alt?.cost ?? 0);
+    const cost = strategy.baseCost + (alt ? altCostOf(alt, overrides) : 0);
     const needs: ResourceKey[] = [...strategy.requires, ...(alt ? [alt.provides] : []), ...(alt ? alt.requires : [])];
     const missing = Array.from(new Set(needs.filter((r) => !avail.has(r) || altRequirementFails(alt, events).includes(r))));
     const shortfall = Math.max(0, cost - budget);
@@ -101,7 +108,7 @@ export function evaluateAll(budget: number, events: Events, subs: Subs): Strateg
     }
 
     const split: Record<CostCategory, number> = { ...strategy.split };
-    if (alt) split[alt.category] += alt.cost;
+    if (alt) split[alt.category] += altCostOf(alt, overrides);
     const totalSplit = (Object.keys(split) as CostCategory[]).reduce((s, k) => s + split[k], 0);
 
     const headroom = clamp(1 - cost / Math.max(budget, 1));
@@ -167,8 +174,11 @@ export type BudgetPlan = {
   overBudget: boolean;
 };
 
-export function budgetPlan(budget: number, essential: number, austerity: boolean): BudgetPlan {
-  const items = NON_ESSENTIAL.map((i) => ({ ...i, amount: austerity ? Math.round(i.amount * 0.4) : i.amount }));
+export function budgetPlan(budget: number, essential: number, austerity: boolean, overrides: CostOverrides = {}): BudgetPlan {
+  const items = NON_ESSENTIAL.map((i) => {
+    const base = overrides[i.key] !== undefined && Number.isFinite(overrides[i.key]) && overrides[i.key] >= 0 ? overrides[i.key] : i.amount;
+    return { ...i, amount: austerity ? Math.round(base * 0.4) : base };
+  });
   const nonEssential = items.reduce((s, i) => s + i.amount, 0);
   const total = essential + nonEssential;
   return { essential, nonEssential, nonEssentialItems: items, total, remaining: budget - total, overBudget: total > budget };

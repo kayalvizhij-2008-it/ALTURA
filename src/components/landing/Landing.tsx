@@ -146,12 +146,37 @@ export default function Landing() {
   const [inStory, setInStory] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [idle, setIdle] = useState(false);
   const progress = useRef(0);
   const storyRef = useRef<HTMLDivElement>(null);
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
     setWebgl(hasWebGL());
+  }, []);
+
+  // Load the 3D scene only on wide screens and after the page is idle.
+  // Phones get the light static sky instead of the heavy Three.js bundle.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    let idleId = 0;
+    let timer = 0;
+    if (typeof w.requestIdleCallback === 'function') {
+      idleId = w.requestIdleCallback(() => setIdle(true), { timeout: 2000 });
+    } else {
+      timer = window.setTimeout(() => setIdle(true), 500);
+    }
+    return () => {
+      mq.removeEventListener('change', update);
+      if (typeof w.cancelIdleCallback === 'function' && idleId) w.cancelIdleCallback(idleId);
+      if (timer) window.clearTimeout(timer);
+    };
   }, []);
 
   // smooth scroll + story progress
@@ -211,11 +236,14 @@ export default function Landing() {
     else window.scrollTo({ top, behavior: 'smooth' });
   }, []);
 
-  const use3D = webgl && !lite;
+  const use3D = webgl && !lite && wide && idle;
 
 
   return (
     <div className="relative min-h-screen bg-obsidian text-ivory selection:bg-champagne selection:text-obsidian">
+      <a href="#landing-main" className="skip-link">
+        Skip to main content
+      </a>
       <AnimatePresence>{!booted && <Intro onDone={() => setBooted(true)} />}</AnimatePresence>
 
       {/* fixed 3D world */}
@@ -290,7 +318,7 @@ export default function Landing() {
         </AnimatePresence>
       </header>
 
-      <main className="relative z-10">
+      <main id="landing-main" tabIndex={-1} className="relative z-10 outline-none">
         {/* ------------------------------ HERO ------------------------------ */}
         <section id="top" className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden px-5 pb-8 pt-28 sm:px-8 lg:px-12">
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-obsidian/85 via-obsidian/30 to-transparent" />

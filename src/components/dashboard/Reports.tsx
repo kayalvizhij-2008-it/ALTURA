@@ -1,17 +1,62 @@
-import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import { Check, ClipboardCopy, Download, FileText, Printer, ShieldAlert } from 'lucide-react';
-import { useAppStore } from '../../store/AppStore';
-import { COST_CATEGORY_LABELS, STRESS_EVENTS, inr, type CostCategory } from '../../lib/data';
-import { budgetPlan, recommendationReason } from '../../lib/engine';
+import { useEffect, useMemo, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Check, ClipboardCopy, Download, FileText, Link2, Printer, ShieldAlert } from 'lucide-react';
+import { useAppStore, type ScanData } from '../../store/AppStore';
+import { COST_CATEGORY_LABELS, STRESS_EVENTS, inr, type CostCategory, type Events } from '../../lib/data';
+import { budgetPlan, recommendationReason, type Subs } from '../../lib/engine';
+import { decodeScenario, encodeScenario } from '../../lib/share';
+import { translate } from '../../lib/i18n';
 import { DashNote, PageHeader, Panel, PanelHead, StatusPill, dashBtn } from './ui';
 import { SimBadge } from '../ui/Primitives';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export default function Reports() {
-  const { scan, budget, evals, top, activeEvents, austerity, subs, events, toast } = useAppStore();
-  const plan = budgetPlan(budget, top?.cost ?? 0, austerity);
+  const { scan, budget, evals, top, austerity, subs, events, costOverrides, lang, applyScenario, toast } = useAppStore();
+  const [params, setParams] = useSearchParams();
+  const sharedApplied = useRef(false);
+  const plan = budgetPlan(budget, top?.cost ?? 0, austerity, costOverrides);
+
+  // A shared report link carries the scenario in ?s=...
+  useEffect(() => {
+    const raw = params.get('s');
+    if (!raw || sharedApplied.current) return;
+    sharedApplied.current = true;
+    const state = decodeScenario(raw);
+    if (!state) {
+      toast('Share link is not valid', 'The scenario in this link could not be read. The current state is shown.', 'coral');
+      return;
+    }
+    applyScenario({
+      budget: state.budget,
+      events: state.events as unknown as Events,
+      subs: state.subs as unknown as Subs,
+      costOverrides: state.costOverrides,
+      austerity: !!state.austerity,
+      scan: state.scan as Partial<ScanData>,
+    });
+    toast('Shared scenario loaded', 'The report now shows the scenario from the link.', 'sage');
+  }, [params, applyScenario, toast]);
+
+  const copyLink = async () => {
+    const encoded = encodeScenario({
+      v: 1,
+      budget,
+      events: { ...events },
+      subs: { ...subs },
+      costOverrides: { ...costOverrides },
+      austerity,
+      scan: { ...scan },
+    });
+    const url = `${window.location.origin}${window.location.pathname}#/app/reports?s=${encoded}`;
+    setParams({ s: encoded }, { replace: true });
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Share link copied', 'Anyone who opens it sees this exact scenario and report.', 'sage');
+    } catch {
+      toast('Share link is ready', 'Copy it from the address bar. Clipboard access was blocked.', 'gold');
+    }
+  };
 
   const sorted = useMemo(
     () =>
@@ -33,9 +78,11 @@ export default function Reports() {
     return list;
   }, [events, budget]);
 
+  const t = (s: string) => translate(lang, s);
+
   const reportText = useMemo(() => {
     const lines: string[] = [];
-    lines.push('ALTURA — CRISIS RECOVERY REPORT');
+    lines.push(t('ALTURA — CRISIS RECOVERY REPORT'));
     lines.push('Simulated sample report. All figures are illustrative estimates.');
     lines.push('');
     lines.push('BUSINESS');
@@ -85,7 +132,8 @@ export default function Reports() {
     lines.push('NOTE');
     lines.push('AI reads. Rules decide. Final decisions stay with owners and professionals.');
     return lines.join('\n');
-  }, [scan, budget, sorted, top, plan, austerity, constraints, subs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scan, budget, sorted, top, plan, austerity, constraints, subs, lang]);
 
   const download = () => {
     const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
@@ -170,14 +218,17 @@ ${top ? `<p><strong>#${top.rank} ${esc(top.strategy.name)}</strong> — ${esc(re
         right={
           <>
             <SimBadge dark />
+            <button type="button" onClick={copyLink} className={dashBtn.ghost}>
+              <Link2 size={14} /> {t('Copy share link')}
+            </button>
             <button type="button" onClick={copy} className={dashBtn.ghost}>
-              <ClipboardCopy size={14} /> Copy summary
+              <ClipboardCopy size={14} /> {t('Copy summary')}
             </button>
             <button type="button" onClick={print} className={dashBtn.ghost}>
-              <Printer size={14} /> Print / PDF
+              <Printer size={14} /> {t('Print / PDF')}
             </button>
             <button type="button" onClick={download} className={dashBtn.gold}>
-              <Download size={15} /> Download .txt
+              <Download size={15} /> {t('Download .txt')}
             </button>
           </>
         }
@@ -196,7 +247,7 @@ ${top ? `<p><strong>#${top.rank} ${esc(top.strategy.name)}</strong> — ${esc(re
 
             <div className="space-y-7 p-5 sm:p-8">
               <section>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">01 · Incident</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">{t('01 · Incident')}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink/75">{scan.incident}</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-3">
                   {[
@@ -213,7 +264,7 @@ ${top ? `<p><strong>#${top.rank} ${esc(top.strategy.name)}</strong> — ${esc(re
               </section>
 
               <section>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">02 · Recommended strategy</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">{t('02 · Recommended strategy')}</h3>
                 {top ? (
                   <div className="mt-3 rounded-2xl border border-champagne/60 bg-champagne/[0.1] p-5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -260,7 +311,7 @@ ${top ? `<p><strong>#${top.rank} ${esc(top.strategy.name)}</strong> — ${esc(re
               </section>
 
               <section>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">03 · Strategy comparison</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">{t('03 · Strategy comparison')}</h3>
                 <div className="mt-3 overflow-x-auto rounded-xl border border-ink/10 bg-white/45">
                   <table className="w-full min-w-[600px] text-left text-xs">
                     <thead>
@@ -293,7 +344,7 @@ ${top ? `<p><strong>#${top.rank} ${esc(top.strategy.name)}</strong> — ${esc(re
               </section>
 
               <section>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">04 · Budget plan</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">{t('04 · Budget plan')}</h3>
                 <div className="mt-3 grid gap-3 sm:grid-cols-4">
                   {[
                     { l: 'Available', v: inr(budget) },
@@ -311,7 +362,7 @@ ${top ? `<p><strong>#${top.rank} ${esc(top.strategy.name)}</strong> — ${esc(re
               </section>
 
               <section>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">05 · Active constraints</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">{t('05 · Active constraints')}</h3>
                 {constraints.length ? (
                   <ul className="mt-3 flex flex-wrap gap-2">
                     {constraints.map((c) => (
@@ -324,7 +375,7 @@ ${top ? `<p><strong>#${top.rank} ${esc(top.strategy.name)}</strong> — ${esc(re
               </section>
 
               <p className="border-t border-ink/10 pt-4 text-[11px] leading-relaxed text-ink/50">
-                AI reads. Rules decide. All figures are illustrative sample estimates for a simulated restaurant crisis. Final decisions stay with owners and professionals.
+                {t('AI reads. Rules decide. All figures are illustrative sample estimates for a simulated restaurant crisis. Final decisions stay with owners and professionals.')}
               </p>
             </div>
           </Panel>
@@ -334,7 +385,10 @@ ${top ? `<p><strong>#${top.rank} ${esc(top.strategy.name)}</strong> — ${esc(re
           <Panel dark>
             <PanelHead dark title="Report actions" eyebrow="Export options" />
             <div className="space-y-2.5 p-5">
-              <button type="button" onClick={download} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-champagne px-4 py-2.5 text-[13px] font-semibold text-obsidian transition hover:bg-[#D8C08C]">
+              <button type="button" onClick={copyLink} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-champagne px-4 py-2.5 text-[13px] font-semibold text-obsidian transition hover:bg-[#D8C08C]">
+                <Link2 size={14} /> Copy share link
+              </button>
+              <button type="button" onClick={download} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-[13px] font-medium text-ivory/85 transition hover:border-champagne/50 hover:text-champagne">
                 <Download size={14} /> Download text report
               </button>
               <button type="button" onClick={copy} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-[13px] font-medium text-ivory/85 transition hover:border-champagne/50 hover:text-champagne">

@@ -57,14 +57,14 @@ const TIMELINE = [
 ];
 
 export default function Overview() {
-  const { scan, budget, events, evals, top, activeEvents, activeEvents: active, subs, austerity } = useAppStore();
+  const { scan, budget, events, evals, top, activeEvents, activeEvents: active, subs, austerity, costOverrides } = useAppStore();
 
   const graph = useMemo(() => computeGraph(events, []), [events]);
   const ops = totalAvailableOps(graph);
   const downNodes = GRAPH_NODES.filter((n) => graph[n.id].state === 'down').length;
   const availResources = baseResourceSet(events).size;
   const feasible = evals.filter((e) => e.status !== 'infeasible');
-  const plan = budgetPlan(budget, top?.cost ?? 0, austerity);
+  const plan = budgetPlan(budget, top?.cost ?? 0, austerity, costOverrides);
 
   const sorted = [...evals].sort((a, b) => {
     if (a.rank && b.rank) return a.rank - b.rank;
@@ -237,7 +237,7 @@ export default function Overview() {
             <Panel>
               <PanelHead title="Budget allocation" eyebrow={top ? `Top plan: ${top.strategy.short}` : 'No plan yet'} />
               <div className="p-4">
-                <div className="relative h-[200px]">
+                <div className="relative h-[200px]" role="img" aria-label={`Budget allocation chart: ${donut.map((d) => `${d.name} ${inr(d.value)}`).join(', ')}`}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={donut} dataKey="value" nameKey="name" innerRadius={62} outerRadius={86} paddingAngle={2} stroke="none">
@@ -269,7 +269,7 @@ export default function Overview() {
 
             <Panel>
               <PanelHead title="Resource availability" eyebrow="Share of normal capacity" />
-              <div className="p-4 pl-1">
+              <div className="p-4 pl-1" role="img" aria-label="Bar chart of resource availability as a share of normal capacity">
                 <ResponsiveContainer width="100%" height={256}>
                   <BarChart data={resourceAvail} layout="vertical" margin={{ top: 4, right: 24, bottom: 0, left: 12 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(27,29,25,0.08)" horizontal={false} />
@@ -290,7 +290,7 @@ export default function Overview() {
           <div className="grid gap-5 lg:grid-cols-2">
             <Panel>
               <PanelHead title="Recovery feasibility" eyebrow="Operational coverage by strategy" />
-              <div className="p-4">
+              <div className="p-4" role="img" aria-label="Bar chart of operational coverage by recovery strategy">
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={feasChart} margin={{ top: 10, right: 8, bottom: 0, left: -18 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(27,29,25,0.08)" vertical={false} />

@@ -14,6 +14,8 @@ const Substitution = lazy(() => import('./components/dashboard/Substitution'));
 const StressTester = lazy(() => import('./components/dashboard/StressTester'));
 const Reports = lazy(() => import('./components/dashboard/Reports'));
 const Settings = lazy(() => import('./components/dashboard/Settings'));
+const Compare = lazy(() => import('./components/dashboard/Compare'));
+const Catalogue = lazy(() => import('./components/dashboard/Catalogue'));
 
 function FullLoader() {
   return (
@@ -69,6 +71,8 @@ export default function App() {
             <Route path="budget" element={<Page><Budget /></Page>} />
             <Route path="substitution" element={<Page><Substitution /></Page>} />
             <Route path="stress" element={<Page><StressTester /></Page>} />
+            <Route path="compare" element={<Page><Compare /></Page>} />
+            <Route path="catalogue" element={<Page><Catalogue /></Page>} />
             <Route path="reports" element={<Page><Reports /></Page>} />
             <Route path="settings" element={<Page><Settings /></Page>} />
           </Route>

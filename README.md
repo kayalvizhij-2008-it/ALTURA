@@ -229,12 +229,42 @@ Other scripts:
 | `npm run build` | Type-check and build for production (`dist/`) |
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | Run TypeScript checks only |
+| `npm test` | Run the rule engine and helper tests (Vitest) |
 
 ### Current implementation
 
 The current version is a front-end prototype. It uses React 18, TypeScript, Vite, Tailwind CSS, Three.js (React Three Fiber), GSAP, Framer Motion, React Flow and Recharts. All logic runs in the browser with mock data. The deterministic rule engine lives in `src/lib/engine.ts`.
 
-There is no backend yet. The FastAPI + PostgreSQL parts shown above are the planned next stage. The UI is separated from the rule engine so the engine can later move to a FastAPI service.
+An optional FastAPI wrapper lives in `backend/`. It runs the same rules as the browser engine. See [backend/README.md](backend/README.md). The front end does not need it.
+
+### Feature notes
+
+- **Saved state**: budget, stress events, substitutions, cost overrides, language and snapshots are kept in `localStorage` under `altura:state:v1`.
+- **Offline (PWA)**: `public/sw.js` caches the app shell and assets. A production build works offline after the first visit. `public/manifest.webmanifest` adds install support.
+- **Document reading**: the Crisis Scanner reads `.txt`, `.csv`, `.json` and `.md` files inside the browser. Photos and PDFs use a simulated read unless `VITE_OCR_ENDPOINT` points to an OCR service.
+- **Rain outlook**: the scanner shows a live 3-day rain forecast from Open-Meteo (no API key). The rules do not use it automatically.
+- **Share links**: Reports can copy a link that stores the current scenario in the URL hash. Opening it applies the scenario.
+- **PDF**: use **Print / PDF** in Reports. Print styles hide the dashboard frame.
+- **Scenario Compare** and **Cost Catalogue**: compare two saved scenarios side by side, and edit cost estimates with your own quotes.
+- **Tamil (beta)**: Settings switches headings and navigation to Tamil. Missing labels stay in English.
+- **Accessibility**: skip link, keyboard-friendly drawer, labelled charts and reduced-motion support.
+- **Performance**: the 3D scenes load only on wide screens with WebGL, after idle time, and not in lite mode.
+
+### Demo walkthrough
+
+1. Open the landing page and select **Launch demo**.
+2. **Crisis Scanner**: upload a `.txt` file with words like `flood`, `oven` and `Rs. 1,80,000`. Check that the profile fields fill. Confirm the budget.
+3. **Stress Tester**: switch on `Partner restaurant down`. The Partner restaurant plan becomes infeasible.
+4. **Scenario Compare**: save the current scenario. Change the budget, then save again. Compare both.
+5. **Reports**: copy the share link, or select **Print / PDF**.
+
+### Backend (optional)
+
+```bash
+python backend/altura_engine.py
+pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload --port 8000
+```
 
 ### Deploy on Vercel
 
@@ -250,7 +280,7 @@ Settings are stored in `vercel.json`. Vercel serves static front ends. A future 
 
 ## Team
 
-**Team ImpactMinds**
+**Team INNOVNEXA** · Chennai Institute of Technology · Theme 04
 
 Developed as an innovation project focused on making business recovery planning more accessible and practical.
 
